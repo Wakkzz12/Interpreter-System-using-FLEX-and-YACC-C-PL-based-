@@ -81,7 +81,7 @@ final class EECyCompiler
         $stdout = '';
         $stderr = '';
         foreach ($c->chunks as $ch) {
-            if ($ch[0] === 'out') $stdout .= $ch[1]; else $stderr .= $ch[1];
+            if ($ch[0] === 'err') $stderr .= $ch[1]; else $stdout .= $ch[1];
         }
         return [
             'exitCode'    => $exit,
@@ -598,7 +598,7 @@ final class EECyCompiler
         $asm .= "\n.code\n";
         foreach ($this->codeLines as $line) $asm .= $line . "\n";
 
-        $this->out($asm);
+        $this->chunks[] = ['asm', $asm];
         return ltrim($asm, "\n");
     }
 }

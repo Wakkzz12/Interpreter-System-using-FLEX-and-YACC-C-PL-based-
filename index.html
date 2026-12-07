@@ -448,10 +448,11 @@ insatsu(a)!`
 
   function showResult(r) {
     let html = promptLine() + `eecy.exe &lt; ${esc(fileName.value || "input.txt")}\n`;
-    for (const [stream, text] of r.chunks) {
+    const shown = r.chunks.filter((c) => c[0] !== "asm");
+    for (const [stream, text] of shown) {
       html += stream === "err" ? `<span class="stderr">${linkErrors(esc(text))}</span>` : esc(text);
     }
-    const raw = r.chunks.map((c) => c[1]).join("");
+    const raw = shown.map((c) => c[1]).join("");
     if (raw && !raw.endsWith("\n")) html += "\n";
     html += "\n" + promptLine() + `<span class="cursor"></span>`;
     term.innerHTML = html;
@@ -542,7 +543,7 @@ insatsu(a)!`
 
   function currentText() {
     if (!last) return null;
-    if (activeView === "terminal") return last.chunks.map((c) => c[1]).join("");
+        if (activeView === "terminal") return last.chunks.filter((c) => c[0] !== "asm").map((c) => c[1]).join("");
     if (activeView === "symtab") return last.symbolTable;
     return last.assembly;
   }

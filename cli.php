@@ -8,7 +8,7 @@ require __DIR__ . '/api/_eecy.php';
 
 $r = EECyCompiler::run(stream_get_contents(STDIN));
 foreach ($r['chunks'] as $c) {
-    fwrite($c[0] === 'out' ? STDOUT : STDERR, $c[1]);
+    fwrite($c[0] === 'err' ? STDERR : STDOUT, $c[1]);
 }
 if ($r['symbolTable'] !== null) {
     file_put_contents('symbol_table.txt', $r['symbolTable']);
