@@ -435,7 +435,7 @@ insatsu(a)!`
     return `<span class="prompt">C:\\EECy&gt;</span>`;
   }
   function showIdleTerminal() {
-    term.innerHTML = `<span class="empty">Press Run (Ctrl+Enter) to compile, just like:</span>\n\n` +
+    term.innerHTML = `<span class="empty">Press Run (Ctrl+Alt+N) to compile, just like:</span>\n\n` +
       promptLine() + `eecy.exe &lt; ${esc(fileName.value || "input.txt")}<span class="cursor"></span>`;
   }
 
