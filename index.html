@@ -207,9 +207,9 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg><span class="lbl">Save</span></button>
   <button class="btn" id="helpBtn" title="Language reference">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg><span class="lbl">Syntax</span></button>
-  <button class="btn run" id="runBtn" title="Compile and run (Ctrl+Enter)">
+  <button class="btn run" id="runBtn" title="Compile and run (Ctrl+Alt+N)">
     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
-    <span class="lbl">Run</span> <kbd>Ctrl+↵</kbd></button>
+    <span class="lbl">Run</span> <kbd>Ctrl+Alt+N</kbd></button>
   <input type="file" id="fileInput" accept=".txt,.eecy,text/plain" hidden>
 </header>
 
@@ -300,8 +300,8 @@ insatsu("Grade:")!
 insatsu(grade)!
 insatsu("Score:")!
 insatsu(score)!`,
-    "Big numbers (lui / ori)":
-`seisu big ? 100000!
+    "Big results from small numbers":
+`seisu big ? 30000 * 30!
 seisu small ? 7!
 seisu total ? big + small * 3!
 insatsu(total)!`,
@@ -414,8 +414,6 @@ insatsu(a)!`
   ["keyup", "click", "select"].forEach((e) => src.addEventListener(e, updatePos));
 
   src.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); return; }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveSource(); return; }
     if (e.key === "Tab" && !e.shiftKey) {
       e.preventDefault();
       document.execCommand("insertText", false, "    ") || insertAtCursor("    ");
@@ -428,7 +426,7 @@ insatsu(a)!`
     src.dispatchEvent(new Event("input"));
   }
   document.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); }
+    if (e.ctrlKey && e.altKey && e.code === "KeyN") { e.preventDefault(); run(); }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveSource(); }
   });
 

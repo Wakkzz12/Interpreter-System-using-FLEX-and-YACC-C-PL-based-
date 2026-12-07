@@ -29,8 +29,6 @@ final class EECyCompiler
     const T_MOJIRETSU = 2;
 
     const OP_DADDIU = '011001';
-    const OP_LUI    = '001111';
-    const OP_ORI    = '001101';
     const OP_LD     = '110111';
     const OP_SD     = '111111';
     const FN_DADDU  = '101101';
@@ -475,14 +473,9 @@ final class EECyCompiler
 
     private function genNumber($n)
     {
+        if ($n > 32767) $this->compileError('number too large, max is 32767:', (string)$n);
         $reg = $this->newReg();
-        if ($n <= 32767) {
-            $this->iType(sprintf('daddiu r%d, r0, %d', $reg, $n), self::OP_DADDIU, 0, $reg, $n);
-        } else {
-            /* too big for daddiu: load the upper 16 bits, then the lower 16 bits */
-            $this->iType(sprintf('lui r%d, %d', $reg, intdiv($n, 65536)), self::OP_LUI, 0, $reg, intdiv($n, 65536));
-            $this->iType(sprintf('ori r%d, r%d, %d', $reg, $reg, $n % 65536), self::OP_ORI, $reg, $reg, $n % 65536);
-        }
+        $this->iType(sprintf('daddiu r%d, r0, %d', $reg, $n), self::OP_DADDIU, 0, $reg, $n);
         return self::operand($reg, $n, self::T_SEISU, '');
     }
 
