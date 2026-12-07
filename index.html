@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EECy IDE</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23d9534f'/><text x='16' y='22' font-family='monospace' font-size='15' font-weight='700' text-anchor='middle' fill='white'>Ey</text></svg>">
+<style>
+  :root {
+    --bg: #16181d;
+    --panel: #1c1f26;
+    --panel-2: #22262e;
+    --line: #2d323c;
+    --text: #d7dae0;
+    --muted: #8a919e;
+    --accent: #e5534b;
+    --accent-2: #f07b74;
+    --ok: #57c98a;
+    --term-bg: #0c0c0c;
+    --term-text: #cccccc;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, "JetBrains Mono", Menlo, monospace;
+    --code-size: 14px;
+    --code-lh: 21px;
+
+    /* syntax colors */
+    --k-type: #ff8f7a;
+    --k-print: #c99cff;
+    --k-ident: #d7dae0;
+    --k-num: #f5c26b;
+    --k-str: #8fd19e;
+    --k-esc: #5fd3c6;
+    --k-op: #7cb7ff;
+    --k-assign: #ff8f7a;
+    --k-term: #e5534b;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: grid; grid-template-rows: auto 1fr auto; overflow: hidden;
+  }
+  button, select, input { font: inherit; color: inherit; }
+
+  /* ---------- top bar ---------- */
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+    background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 650; letter-spacing: .2px; margin-right: 6px; }
+  .logo {
+    width: 26px; height: 26px; border-radius: 6px; background: var(--accent); color: #fff;
+    display: grid; place-items: center; font: 700 12px var(--mono);
+  }
+  .brand small { color: var(--muted); font-weight: 400; }
+  .file {
+    display: flex; align-items: center; gap: 6px; background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px;
+  }
+  .file input {
+    background: none; border: 0; outline: none; width: 110px; font-family: var(--mono); font-size: 13px;
+  }
+  .spacer { flex: 1; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: #3f4550; background: #282c35; }
+  .btn.run { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.run:hover { background: var(--accent-2); border-color: var(--accent-2); }
+  .btn.run:disabled { opacity: .6; cursor: wait; }
+  .btn kbd { font: 11px var(--mono); opacity: .75; }
+  select.btn { padding-right: 8px; max-width: 190px; background: var(--panel-2); }
+  select.btn option { background: var(--panel); }
+  .btn svg { width: 15px; height: 15px; }
+
+  /* ---------- main panes ---------- */
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 6px minmax(0, 1fr); min-height: 0; }
+  .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  .pane-head {
+    display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 8px;
+    background: var(--panel); border-bottom: 1px solid var(--line); flex: none;
+  }
+  .tab {
+    height: 36px; padding: 0 12px; border: 0; background: none; cursor: pointer; color: var(--muted);
+    border-bottom: 2px solid transparent; font-size: 13px;
+  }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tab .badge {
+    display: inline-block; min-width: 8px; height: 8px; border-radius: 50%; margin-left: 6px;
+    background: transparent; vertical-align: 1px;
+  }
+  .tab .badge.ok { background: var(--ok); }
+  .tab .badge.err { background: var(--accent); }
+  .pane-title { font-size: 13px; color: var(--muted); padding: 0 6px; }
+  .pane-tools { margin-left: auto; display: flex; gap: 6px; }
+  .mini {
+    height: 26px; padding: 0 9px; font-size: 12px; border-radius: 5px; border: 1px solid var(--line);
+    background: var(--panel-2); cursor: pointer;
+  }
+  .mini:hover { border-color: #3f4550; }
+  .mini:disabled { opacity: .4; cursor: default; }
+  .divider { background: var(--line); cursor: col-resize; }
+  .divider:hover, .divider.drag { background: var(--accent); }
+
+  /* ---------- editor ---------- */
+  .editor { position: relative; flex: 1; display: flex; min-height: 0; background: var(--bg); }
+  .gutter {
+    flex: none; width: 52px; overflow: hidden; padding: 12px 0; text-align: right;
+    font: var(--code-size)/var(--code-lh) var(--mono); color: #555c69; background: var(--bg);
+    border-right: 1px solid var(--line); user-select: none;
+  }
+  .gutter div { padding-right: 12px; }
+  .gutter div.cur { color: var(--text); }
+  .gutter div.err { color: #fff; background: rgba(229, 83, 75, .55); }
+  .code { position: relative; flex: 1; min-width: 0; }
+  .code pre, .code textarea {
+    position: absolute; inset: 0; margin: 0; padding: 12px 16px; border: 0;
+    font: var(--code-size)/var(--code-lh) var(--mono); tab-size: 4; white-space: pre;
+    overflow: auto; letter-spacing: 0;
+  }
+  .code pre { pointer-events: none; color: var(--k-ident); overflow: hidden; }
+  .code textarea {
+    background: transparent; color: transparent; caret-color: #fff; resize: none; outline: none;
+  }
+  .code textarea::selection { background: rgba(124, 183, 255, .28); color: transparent; }
+  .ln { display: block; min-height: var(--code-lh); }
+  .ln.err { background: rgba(229, 83, 75, .14); box-shadow: inset 3px 0 0 var(--accent); }
+  .t-type { color: var(--k-type); font-weight: 600; }
+  .t-print { color: var(--k-print); font-weight: 600; }
+  .t-num { color: var(--k-num); }
+  .t-str { color: var(--k-str); }
+  .t-esc { color: var(--k-esc); }
+  .t-op { color: var(--k-op); }
+  .t-assign { color: var(--k-assign); font-weight: 700; }
+  .t-term { color: var(--k-term); font-weight: 700; }
+  .t-punc { color: #9aa3b2; }
+  .t-bad { color: #fff; text-decoration: wavy underline var(--accent); text-underline-offset: 3px; }
+
+  /* ---------- output ---------- */
+  .views { position: relative; flex: 1; min-height: 0; }
+  .view {
+    position: absolute; inset: 0; overflow: auto; margin: 0; padding: 12px 16px; display: none;
+    font: 14px/1.45 var(--mono); white-space: pre;
+  }
+  .view.active { display: block; }
+  #terminal { background: var(--term-bg); color: var(--term-text); font-family: Consolas, "Cascadia Mono", var(--mono); }
+  #terminal .stderr { color: #ff6b63; }
+  #terminal .prompt { color: var(--term-text); }
+  #terminal .cursor { display: inline-block; width: 8px; height: 15px; background: var(--term-text); vertical-align: -2px; animation: blink 1.06s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #terminal .err-line { text-decoration: underline dotted; cursor: pointer; }
+  #symtab, #asm { background: var(--bg); }
+  #asm .cm { color: #6b7380; }
+  #asm .dir { color: var(--k-print); }
+  #asm .lbl { color: var(--k-num); }
+  #asm .mn { color: var(--k-type); }
+  .empty { color: var(--muted); font-family: system-ui, sans-serif; white-space: normal; }
+
+  /* ---------- status bar ---------- */
+  footer {
+    display: flex; gap: 18px; align-items: center; height: 26px; padding: 0 14px; font-size: 12px;
+    background: var(--panel); border-top: 1px solid var(--line); color: var(--muted);
+  }
+  footer .state.ok { color: var(--ok); }
+  footer .state.err { color: var(--accent-2); }
+  footer .right { margin-left: auto; display: flex; gap: 18px; }
+
+  /* ---------- help dialog ---------- */
+  dialog {
+    max-width: 640px; width: calc(100% - 32px); border: 1px solid var(--line); border-radius: 10px;
+    background: var(--panel); color: var(--text); padding: 22px 26px;
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, .55); }
+  dialog h2 { margin: 0 0 4px; font-size: 18px; }
+  dialog p { color: var(--muted); margin: 0 0 14px; }
+  dialog table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  dialog td { padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  dialog td:first-child { color: var(--muted); width: 32%; }
+  dialog code { font-family: var(--mono); color: var(--k-str); }
+  dialog .close { float: right; }
+
+  @media (max-width: 860px) {
+    body { overflow: auto; }
+    main { grid-template-columns: 1fr; grid-template-rows: 55vh 1px 55vh; }
+    .divider { cursor: default; }
+    .brand small, .btn .lbl, .btn kbd { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><div class="logo">Ey</div>EECy IDE <small>· CSC 112</small></div>
+  <label class="file" title="File name used for the cmd prompt and for Save">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
+    <input id="fileName" value="input.txt" spellcheck="false">
+  </label>
+  <select id="examples" class="btn" title="Load an example program">
+    <option value="">Examples…</option>
+  </select>
+  <div class="spacer"></div>
+  <button class="btn" id="openBtn" title="Open a .txt file">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span class="lbl">Open</span></button>
+  <button class="btn" id="saveBtn" title="Download the source (Ctrl+S)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg><span class="lbl">Save</span></button>
+  <button class="btn" id="helpBtn" title="Language reference">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg><span class="lbl">Syntax</span></button>
+  <button class="btn run" id="runBtn" title="Compile and run (Ctrl+Enter)">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>
+    <span class="lbl">Run</span> <kbd>Ctrl+↵</kbd></button>
+  <input type="file" id="fileInput" accept=".txt,.eecy,text/plain" hidden>
+</header>
+
+<main id="main">
+  <section class="pane">
+    <div class="pane-head"><span class="pane-title">Editor</span></div>
+    <div class="editor">
+      <div class="gutter" id="gutter"></div>
+      <div class="code">
+        <pre id="hl" aria-hidden="true"></pre>
+        <textarea id="src" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="EECy source code"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider" id="divider"></div>
+
+  <section class="pane">
+    <div class="pane-head">
+      <button class="tab active" data-view="terminal">Terminal<span class="badge" id="runBadge"></span></button>
+      <button class="tab" data-view="symtab">symbol_table.txt</button>
+      <button class="tab" data-view="asm">Assembly (.s)</button>
+      <div class="pane-tools">
+        <button class="mini" id="copyBtn" disabled>Copy</button>
+        <button class="mini" id="dlBtn" disabled>Download</button>
+      </div>
+    </div>
+    <div class="views">
+      <pre class="view active" id="terminal"></pre>
+      <pre class="view" id="symtab"><span class="empty">Run the program to generate symbol_table.txt.</span></pre>
+      <pre class="view" id="asm"><span class="empty">Run the program to generate the .data / .code section. Download it as out.s and open it in EduMIPS64.</span></pre>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span class="state" id="state">Ready</span>
+  <div class="right"><span id="pos">Ln 1, Col 1</span><span>EECy → MIPS64</span></div>
+</footer>
+
+<dialog id="help">
+  <button class="mini close" onclick="this.closest('dialog').close()">Close</button>
+  <h2>EECy syntax</h2>
+  <p>Every statement ends with <code>!</code>. Assignment uses <code>?</code>.</p>
+  <table>
+    <tr><td>Types</td><td><code>seisu</code> integer · <code>moji</code> one character · <code>mojiretsu</code> string</td></tr>
+    <tr><td>Declare</td><td><code>seisu x!</code> &nbsp; <code>seisu x ? 5!</code> &nbsp; <code>moji c ? "A"!</code></td></tr>
+    <tr><td>Assign</td><td><code>x ? x * 2 + 1!</code></td></tr>
+    <tr><td>Print</td><td><code>insatsu(x)!</code> &nbsp; <code>insatsu("text\n")!</code></td></tr>
+    <tr><td>Operators</td><td><code>+ - * /</code> and parentheses <code>( )</code>; <code>* /</code> bind tighter than <code>+ -</code></td></tr>
+    <tr><td>Escapes in strings</td><td><code>\n</code> new line · <code>\t</code> tab · <code>\"</code> quote · <code>\\</code> backslash</td></tr>
+    <tr><td>Limits</td><td>No negative literals; integers up to 2147483647; 100 variables; 30 registers per statement; strings under 100 characters; 1000 instructions</td></tr>
+    <tr><td>Shortcuts</td><td>Ctrl+Enter run · Ctrl+S save · Tab indent</td></tr>
+  </table>
+</dialog>
+
+<script>
+(() => {
+  "use strict";
+
+  /* ---------- examples ---------- */
+  const EXAMPLES = {
+    "Sample (input.txt)":
+`seisu a ? 15!
+seisu b ? 3!
+seisu c ? 4!
+seisu d ? 2!
+
+seisu sum ? a + b!
+seisu product ? sum * c!
+seisu difference ? product - d!
+seisu quotient ? difference / b!
+seisu result ? quotient + a * d!
+
+insatsu("\\n")!
+insatsu(result)!
+insatsu("EECy Programming Language!\\n")!
+insatsu(a)!
+insatsu(b)!`,
+    "Strings and characters":
+`mojiretsu greeting ? "Hello from EECy!"!
+moji grade ? "A"!
+seisu score ? 95!
+
+insatsu(greeting)!
+insatsu("Name:\\tJuan \\"EECy\\" Dela Cruz")!
+insatsu("Grade:")!
+insatsu(grade)!
+insatsu("Score:")!
+insatsu(score)!`,
+    "Big numbers (lui / ori)":
+`seisu big ? 100000!
+seisu small ? 7!
+seisu total ? big + small * 3!
+insatsu(total)!`,
+    "Parentheses and reassignment":
+`seisu x ? (2 + 3) * (10 - 4)!
+insatsu(x)!
+x ? x / 4 + 1!
+insatsu(x)!`,
+    "Error: undeclared variable":
+`seisu a ? 10!
+seisu b ? a + c!
+insatsu(b)!`,
+    "Error: syntax (missing !)":
+`seisu a ? 10
+seisu b ? 20!
+insatsu(a)!`
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const src = $("src"), hl = $("hl"), gutter = $("gutter");
+  const term = $("terminal"), symtab = $("symtab"), asm = $("asm");
+  const state = $("state"), runBtn = $("runBtn"), fileName = $("fileName");
+
+  let errorLine = 0;
+  let last = null;               // last compile result
+  let activeView = "terminal";
+
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  /* ---------- syntax highlighting (same token rules as l.l) ---------- */
+  const RULES = [
+    [/[ \t\r]+/y, null],
+    [/[a-zA-Z][a-zA-Z0-9]*/y, "word"],
+    [/[0-9]+/y, "t-num"],
+    [/"(?:[^"\\\n]|\\[^\n])*"?/y, "str"],
+    [/[+\-*\/]/y, "t-op"],
+    [/\?/y, "t-assign"],
+    [/!/y, "t-term"],
+    [/[(),]/y, "t-punc"]
+  ];
+  function highlightLine(line) {
+    let i = 0, out = "";
+    outer: while (i < line.length) {
+      for (const [re, cls] of RULES) {
+        re.lastIndex = i;
+        const m = re.exec(line);
+        if (!m) continue;
+        const t = m[0];
+        i += t.length;
+        if (cls === null) out += esc(t);
+        else if (cls === "word") {
+          if (t === "seisu" || t === "moji" || t === "mojiretsu") out += `<span class="t-type">${t}</span>`;
+          else if (t === "insatsu") out += `<span class="t-print">${t}</span>`;
+          else out += esc(t);
+        } else if (cls === "str") {
+          const closed = /^"(?:[^"\\\n]|\\[^\n])*"$/.test(t);
+          const body = t.replace(/\\[^\n]|[^\\]+|\\/g,
+            (s) => s.length === 2 && s[0] === "\\" ? `<span class="t-esc">${esc(s)}</span>` : esc(s));
+          out += closed
+            ? `<span class="t-str">${body}</span>`
+            : `<span class="t-str t-bad">${body}</span>`;
+        } else out += `<span class="${cls}">${esc(t)}</span>`;
+        continue outer;
+      }
+      out += `<span class="t-bad">${esc(line[i])}</span>`;
+      i++;
+    }
+    return out;
+  }
+
+  function render() {
+    const lines = src.value.split("\n");
+    let html = "", g = "";
+    const cur = src.value.slice(0, src.selectionStart).split("\n").length;
+    for (let n = 1; n <= lines.length; n++) {
+      const bad = n === errorLine;
+      html += `<span class="ln${bad ? " err" : ""}">${highlightLine(lines[n - 1]) || " "}</span>`;
+      g += `<div class="${bad ? "err" : n === cur ? "cur" : ""}">${n}</div>`;
+    }
+    hl.innerHTML = html + "<span class='ln'> </span>";
+    gutter.innerHTML = g;
+    syncScroll();
+  }
+  function syncScroll() {
+    hl.scrollTop = src.scrollTop;
+    hl.scrollLeft = src.scrollLeft;
+    gutter.scrollTop = src.scrollTop;
+  }
+  function updatePos() {
+    const before = src.value.slice(0, src.selectionStart).split("\n");
+    $("pos").textContent = `Ln ${before.length}, Col ${before[before.length - 1].length + 1}`;
+    const rows = gutter.children;
+    for (let i = 0; i < rows.length; i++) {
+      if (i + 1 === errorLine) continue;
+      rows[i].className = i + 1 === before.length ? "cur" : "";
+    }
+  }
+
+  src.addEventListener("input", () => {
+    if (errorLine) errorLine = 0;
+    render(); updatePos();
+    store.set("eecy.src", src.value);
+  });
+  src.addEventListener("scroll", syncScroll);
+  ["keyup", "click", "select"].forEach((e) => src.addEventListener(e, updatePos));
+
+  src.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveSource(); return; }
+    if (e.key === "Tab" && !e.shiftKey) {
+      e.preventDefault();
+      document.execCommand("insertText", false, "    ") || insertAtCursor("    ");
+    }
+  });
+  function insertAtCursor(text) {
+    const s = src.selectionStart, en = src.selectionEnd;
+    src.value = src.value.slice(0, s) + text + src.value.slice(en);
+    src.selectionStart = src.selectionEnd = s + text.length;
+    src.dispatchEvent(new Event("input"));
+  }
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); run(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveSource(); }
+  });
+
+  /* ---------- terminal ---------- */
+  function promptLine() {
+    return `<span class="prompt">C:\\EECy&gt;</span>`;
+  }
+  function showIdleTerminal() {
+    term.innerHTML = `<span class="empty">Press Run (Ctrl+Enter) to compile, just like:</span>\n\n` +
+      promptLine() + `eecy.exe &lt; ${esc(fileName.value || "input.txt")}<span class="cursor"></span>`;
+  }
+
+  function linkErrors(html) {
+    return html.replace(/(Line (\d+):|at line (\d+))/g, (m, _a, n1, n2) =>
+      `<span class="err-line" data-line="${n1 || n2}">${m}</span>`);
+  }
+
+  function showResult(r) {
+    let html = promptLine() + `eecy.exe &lt; ${esc(fileName.value || "input.txt")}\n`;
+    for (const [stream, text] of r.chunks) {
+      html += stream === "err" ? `<span class="stderr">${linkErrors(esc(text))}</span>` : esc(text);
+    }
+    const raw = r.chunks.map((c) => c[1]).join("");
+    if (raw && !raw.endsWith("\n")) html += "\n";
+    html += "\n" + promptLine() + `<span class="cursor"></span>`;
+    term.innerHTML = html;
+    term.scrollTop = 0;
+
+    symtab.innerHTML = r.symbolTable !== null
+      ? esc(r.symbolTable)
+      : `<span class="empty">symbol_table.txt was not written because compilation stopped with an error (exit code ${r.exitCode}).</span>`;
+
+    asm.innerHTML = r.assembly !== null
+      ? colorAsm(r.assembly)
+      : `<span class="empty">No .data / .code output because compilation stopped with an error.</span>`;
+
+    const m = /(?:Line|at line) (\d+)/.exec(r.stderr);
+    errorLine = r.exitCode !== 0 && m ? parseInt(m[1], 10) : 0;
+    render(); updatePos();
+
+    $("runBadge").className = "badge " + (r.exitCode === 0 ? "ok" : "err");
+    state.className = "state " + (r.exitCode === 0 ? "ok" : "err");
+    state.textContent = r.exitCode === 0
+      ? `✓ Compiled in ${r.ms} ms · exit code 0`
+      : `✗ exit code ${r.exitCode} · ${r.stderr.trim()}`;
+    updateTools();
+  }
+
+  function colorAsm(text) {
+    return text.split("\n").map((line) => {
+      if (/^\.(data|code)$/.test(line)) return `<span class="dir">${line}</span>`;
+      let m = /^(\w+):(.*)$/.exec(line);
+      if (m) return `<span class="lbl">${esc(m[1])}</span>:<span class="dir">${esc(m[2])}</span>`;
+      m = /^(\w+)(.*?)(;.*)?$/.exec(line);
+      if (m && m[3]) return `<span class="mn">${esc(m[1])}</span>${esc(m[2])}<span class="cm">${esc(m[3])}</span>`;
+      return esc(line);
+    }).join("\n");
+  }
+
+  term.addEventListener("click", (e) => {
+    const t = e.target.closest(".err-line");
+    if (!t) return;
+    goToLine(parseInt(t.dataset.line, 10));
+  });
+  function goToLine(n) {
+    const lines = src.value.split("\n");
+    n = Math.max(1, Math.min(n, lines.length));
+    let p = 0;
+    for (let i = 0; i < n - 1; i++) p += lines[i].length + 1;
+    src.focus();
+    src.setSelectionRange(p, p + lines[n - 1].length);
+    src.scrollTop = Math.max(0, (n - 4) * parseFloat(getComputedStyle(src).lineHeight));
+    updatePos();
+  }
+
+  /* ---------- run ---------- */
+  async function run() {
+    if (runBtn.disabled) return;
+    runBtn.disabled = true;
+    state.className = "state";
+    state.textContent = "Compiling…";
+    try {
+      const res = await fetch("api/compile.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: src.value })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.error) throw new Error((data && data.error) || `Server returned ${res.status}`);
+      last = data;
+      showResult(data);
+      showView("terminal");
+    } catch (err) {
+      term.innerHTML = promptLine() + `eecy.exe &lt; ${esc(fileName.value)}\n<span class="stderr">Could not reach the compiler: ${esc(err.message)}</span>\n`;
+      state.className = "state err";
+      state.textContent = "Could not reach api/compile.php";
+    } finally {
+      runBtn.disabled = false;
+    }
+  }
+  runBtn.addEventListener("click", run);
+
+  /* ---------- tabs, copy, download ---------- */
+  function showView(v) {
+    activeView = v;
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === v));
+    document.querySelectorAll(".view").forEach((el) => el.classList.toggle("active", el.id === v));
+    updateTools();
+  }
+  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => showView(t.dataset.view)));
+
+  function currentText() {
+    if (!last) return null;
+    if (activeView === "terminal") return last.chunks.map((c) => c[1]).join("");
+    if (activeView === "symtab") return last.symbolTable;
+    return last.assembly;
+  }
+  function currentFileName() {
+    return { terminal: "output.txt", symtab: "symbol_table.txt", asm: "out.s" }[activeView];
+  }
+  function updateTools() {
+    const has = currentText() !== null;
+    $("copyBtn").disabled = !has;
+    $("dlBtn").disabled = !has;
+    $("dlBtn").textContent = has ? `Download ${currentFileName()}` : "Download";
+  }
+  $("copyBtn").addEventListener("click", async () => {
+    const t = currentText();
+    if (t === null) return;
+    try { await navigator.clipboard.writeText(t); flash($("copyBtn"), "Copied"); }
+    catch (e) { flash($("copyBtn"), "Copy failed"); }
+  });
+  $("dlBtn").addEventListener("click", () => {
+    const t = currentText();
+    if (t !== null) download(currentFileName(), t);
+  });
+  function flash(btn, text) {
+    const old = btn.textContent;
+    btn.textContent = text;
+    setTimeout(() => { btn.textContent = old; }, 1200);
+  }
+  function download(name, text) {
+    const blob = new Blob([text.replace(/\r?\n/g, "\r\n")], { type: "text/plain" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+  }
+
+  /* ---------- files ---------- */
+  function saveSource() { download(fileName.value.trim() || "input.txt", src.value); }
+  $("saveBtn").addEventListener("click", saveSource);
+  $("openBtn").addEventListener("click", () => $("fileInput").click());
+  $("fileInput").addEventListener("change", async (e) => {
+    const f = e.target.files[0];
+    if (!f) return;
+    setSource((await f.text()).replace(/\r\n/g, "\n"));
+    fileName.value = f.name;
+    store.set("eecy.name", f.name);
+    e.target.value = "";
+  });
+  fileName.addEventListener("input", () => {
+    store.set("eecy.name", fileName.value);
+    if (!last) showIdleTerminal();
+  });
+
+  const exSel = $("examples");
+  Object.keys(EXAMPLES).forEach((k) => exSel.add(new Option(k, k)));
+  exSel.addEventListener("change", () => {
+    if (exSel.value) setSource(EXAMPLES[exSel.value]);
+    exSel.value = "";
+    src.focus();
+  });
+
+  function setSource(text) {
+    src.value = text;
+    errorLine = 0;
+    src.scrollTop = 0;
+    store.set("eecy.src", text);
+    render(); updatePos();
+  }
+
+  /* ---------- resizable panes ---------- */
+  const divider = $("divider"), mainEl = $("main");
+  divider.addEventListener("pointerdown", (e) => {
+    if (matchMedia("(max-width: 860px)").matches) return;
+    divider.classList.add("drag");
+    divider.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const r = mainEl.getBoundingClientRect();
+      const pct = Math.min(80, Math.max(20, ((ev.clientX - r.left) / r.width) * 100));
+      mainEl.style.gridTemplateColumns = `minmax(0, ${pct}fr) 6px minmax(0, ${100 - pct}fr)`;
+    };
+    const up = () => {
+      divider.classList.remove("drag");
+      divider.removeEventListener("pointermove", move);
+      divider.removeEventListener("pointerup", up);
+    };
+    divider.addEventListener("pointermove", move);
+    divider.addEventListener("pointerup", up);
+  });
+
+  $("helpBtn").addEventListener("click", () => $("help").showModal());
+
+  /* ---------- start ---------- */
+  fileName.value = store.get("eecy.name") || "input.txt";
+  src.value = store.get("eecy.src") ?? EXAMPLES["Sample (input.txt)"];
+  render(); updatePos();
+  showIdleTerminal();
+  src.focus();
+})();
+</script>
+</body>
+</html>
