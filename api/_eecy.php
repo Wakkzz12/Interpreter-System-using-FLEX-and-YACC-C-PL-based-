@@ -434,7 +434,7 @@ final class EECyCompiler
     private function newReg()
     {
         $reg = $this->nextReg;
-        if ($reg > 30) $this->compileError('out of registers', 'r30');
+        if ($reg > 31) $this->compileError('out of registers', 'r31');
         $this->nextReg++;
         return $reg;
     }
